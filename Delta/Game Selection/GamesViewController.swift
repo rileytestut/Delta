@@ -314,7 +314,8 @@ extension GamesViewController
             }
             
             if UserDefaults.standard.sessionsCount >= GamesViewController.donateAlertMinimumSessionCount &&
-                UserDefaults.standard.sessionsDayCount >= GamesViewController.donateAlertMinimumSessionDayCount
+                UserDefaults.standard.sessionsDayCount >= GamesViewController.donateAlertMinimumSessionDayCount &&
+                !PurchaseManager.shared.isActivePatron
             {
                 // Show donate alert
                 
