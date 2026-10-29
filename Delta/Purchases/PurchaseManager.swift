@@ -126,14 +126,18 @@ class PurchaseManager
         
         #else
         
-        do
+        // MarketplaceKit is unavailable on macOS, so leave distributor as .appStore.
+        if !ProcessInfo.processInfo.isiOSAppOnMac
         {
-            let appDistributor = try await AppDistributor.current
-            self.distributor = MarketplaceDistributor(appDistributor)
-        }
-        catch
-        {
-            Logger.main.error("Failed to determine AppDistributor. \(error.localizedDescription, privacy: .public)")
+            do
+            {
+                let appDistributor = try await AppDistributor.current
+                self.distributor = MarketplaceDistributor(appDistributor)
+            }
+            catch
+            {
+                Logger.main.error("Failed to determine AppDistributor. \(error.localizedDescription, privacy: .public)")
+            }
         }
         
         #endif
@@ -203,13 +207,13 @@ class PurchaseManager
             }
         }
         
-        if #available(iOS 26.4, *)
+        if #available(iOS 26.4, *), !ProcessInfo.processInfo.isiOSAppOnMac
         {
             self.commissionRegion = await AppDistributor.eligibilityRegion
         }
         else
         {
-            // Can't retrieve eligibilityRegion directly, so fall back to user's storefront region pre-iOS 26.4
+            // Can't retrieve eligibilityRegion directly pre-iOS 26.4 or on macOS, so fall back to user's storefront region
             self.commissionRegion = self.externalPurchaseRegion?.region
         }
         
