@@ -43,6 +43,8 @@ extension Settings.Name
     static let isPreviewsEnabled: Settings.Name = "isPreviewsEnabled"
     static let pauseMenuToolbarPlacement: Settings.Name = "pauseMenuToolbarPlacement"
     static let showCoverSkins: Settings.Name = "showCoverSkins"
+    static let showFavorites: Settings.Name = "showFavorites"
+    static let showRecentlyPlayed: Settings.Name = "showRecentlyPlayed"
     static let dsAirPlayTopScreenOnly: Settings.Name = Settings.features.dsAirPlay.$topScreenOnly.settingsKey
     static let customFastForwardAllowUnrestrictedSpeeds: Settings.Name = Settings.features.customFastForward.$allowUnrestrictedSpeeds.settingsKey
 }
@@ -91,6 +93,8 @@ struct Settings
                         #keyPath(UserDefaults.cheatSorting): "name",
                         #keyPath(UserDefaults.cheatSortDescending): false,
                         #keyPath(UserDefaults.showCoverSkins): true,
+                        #keyPath(UserDefaults.showFavorites): true,
+                        #keyPath(UserDefaults.showRecentlyPlayed): true,
                         Settings.preferredCoreSettingsKey(for: .ds): MelonDS.core.identifier] as [String : Any]
         
         #if BETA
@@ -370,6 +374,22 @@ extension Settings
         set {
             UserDefaults.standard.showCoverSkins = newValue
             NotificationCenter.default.post(name: Settings.didChangeNotification, object: nil, userInfo: [NotificationUserInfoKey.name: Name.showCoverSkins])
+        }
+    }
+    
+    static var showFavorites: Bool {
+        get { UserDefaults.standard.showFavorites }
+        set {
+            UserDefaults.standard.showFavorites = newValue
+            NotificationCenter.default.post(name: Settings.didChangeNotification, object: nil, userInfo: [NotificationUserInfoKey.name: Name.showFavorites])
+        }
+    }
+    
+    static var showRecentlyPlayed: Bool {
+        get { UserDefaults.standard.showRecentlyPlayed }
+        set {
+            UserDefaults.standard.showRecentlyPlayed = newValue
+            NotificationCenter.default.post(name: Settings.didChangeNotification, object: nil, userInfo: [NotificationUserInfoKey.name: Name.showRecentlyPlayed])
         }
     }
     
@@ -719,6 +739,8 @@ private extension UserDefaults
     @NSManaged var preferredGBColorPalette: String?
     
     @NSManaged var showCoverSkins: Bool
+    @NSManaged var showFavorites: Bool
+    @NSManaged var showRecentlyPlayed: Bool
     
     @NSManaged var cheatSorting: String
     @NSManaged var cheatSortDescending: Bool

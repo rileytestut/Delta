@@ -21,6 +21,12 @@ struct MinorSettingsView: View
     
     @AppStorage(Settings.Name.showCoverSkins.rawValue)
     private var showCoverSkins: Bool = true
+    
+    @AppStorage(Settings.Name.showFavorites.rawValue)
+    private var showFavorites: Bool = true
+    
+    @AppStorage(Settings.Name.showRecentlyPlayed.rawValue)
+    private var showRecentlyPlayed: Bool = true
 
     var body: some View {
         Form {
@@ -43,6 +49,22 @@ struct MinorSettingsView: View
                     }
             } footer: {
                 Text("Preview games and save states when using context menus.")
+            }
+            
+            Section {
+                Toggle("Show Favorites", isOn: $showFavorites)
+                    .onChange(of: showFavorites) { _, newValue in
+                        Settings.showFavorites = newValue
+                    }
+                
+                Toggle("Show Recently Played", isOn: $showRecentlyPlayed)
+                    .onChange(of: showRecentlyPlayed) { _, newValue in
+                        Settings.showRecentlyPlayed = newValue
+                    }
+            } header: {
+                Text("Game Library")
+            } footer: {
+                Text("Choose which pages appear in your game library.")
             }
 
             Section {
