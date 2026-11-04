@@ -164,7 +164,11 @@ class PurchaseManager
             
             if #available(iOS 18.1, *), AppStore.canMakePayments
             {
+                #if DEBUG
+                let isEligible = true
+                #else
                 let isEligible = await ExternalPurchaseCustomLink.isEligible
+                #endif
                 
                 switch externalPurchaseRegion {
                 case .usa:
@@ -327,7 +331,12 @@ extension PurchaseManager
             
             if let region = PurchaseManager.shared.externalPurchaseRegion, region.requiresExternalPurchasesOrOffersEntitlement
             {
-                guard #available(iOS 26, *), await ExternalPurchaseCustomLink.isEligible else { throw PurchaseError.externalPurchasesNotAllowed }
+                guard #available(iOS 26, *) else { throw PurchaseError.externalPurchasesNotAllowed }
+                
+                #if !DEBUG
+                // Only check isEligible for non-DEBUG builds so we can still test Purchase logic ourselves locally.
+                guard await ExternalPurchaseCustomLink.isEligible else { throw PurchaseError.externalPurchasesNotAllowed }
+                #endif
                 
                 if region.supportsSystemDisclosureSheet
                 {
