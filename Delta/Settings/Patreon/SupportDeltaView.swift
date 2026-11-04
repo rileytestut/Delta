@@ -178,8 +178,10 @@ struct SupportDeltaView: View
                 self.isAdult = true
             }
         }
-        .task {
+        .task(priority: .userInitiated) {
             await viewModel.prepare()
+        }
+        .task(priority: .userInitiated) {
             await requestAgeIfNeeded()
         }
     }
