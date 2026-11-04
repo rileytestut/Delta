@@ -60,10 +60,14 @@ extension CommissionManager
 {
     func requestCommissionToken() async throws -> String?
     {
-        guard
-            let commissionRegion = await PurchaseManager.shared.commissionRegion,
-            let region = ExternalPurchaseRegion(region: commissionRegion), region.requiresTransactionReporting
-        else { return nil }
+        let commissionRegion = await PurchaseManager.shared.commissionRegion
+        guard let commissionRegion, let region = ExternalPurchaseRegion(region: commissionRegion), region.requiresTransactionReporting
+        else {
+            Logger.main.info("Region doesn't require commission (\(commissionRegion ?? "nil", privacy: .public)), returning nil commission token.")
+            return nil
+        }
+        
+        Logger.main.info("Region DOES require commission (\(commissionRegion, privacy: .public)), generating commission token.")
         
         let encodedToken: String
         
@@ -75,17 +79,24 @@ extension CommissionManager
             
             if #available(iOS 27.2, *)
             {
-                guard let token = try await ExternalPurchaseCustomLink.token(for: .withinApp) else { return nil }
+                guard let token = try await ExternalPurchaseCustomLink.token(for: .withinApp) else {
+                    Logger.main.error("Unknown error generating .withinApp commission token, returning nil.")
+                    return nil
+                }
                 encodedToken = token.value
             }
             else if #available(iOS 18.1, *)
             {
-                guard let token = try await ExternalPurchaseCustomLink.token(for: "IN_APP") else { return nil }
+                guard let token = try await ExternalPurchaseCustomLink.token(for: "IN_APP") else {
+                    Logger.main.error("Unknown error generating IN_APP commission token, returning nil.")
+                    return nil
+                }
                 encodedToken = token.value
             }
             else
             {
                 // Can't generate External Purchase token pre-iOS 18.1, so we can't report commissions to Apple.
+                Logger.main.info("iOS version is too old to support reporting ExternalPurchaseCustomLink commissions (\(ProcessInfo.processInfo.operatingSystemVersionString, privacy: .public)), returning nil.")
                 return nil
             }
             
@@ -99,6 +110,7 @@ extension CommissionManager
             else
             {
                 // Can't generate CTC token pre-iOS 26.2, so we can't report commissions to Apple.
+                Logger.main.info("iOS version is too old to support reporting CTC commissions (\(ProcessInfo.processInfo.operatingSystemVersionString, privacy: .public)), returning nil.")
                 return nil
             }
         }
