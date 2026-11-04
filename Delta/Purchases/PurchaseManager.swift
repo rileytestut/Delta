@@ -230,6 +230,16 @@ class PurchaseManager
         
         Logger.main.info("Apple Commission region: \(self.commissionRegion ?? "nil", privacy: .public)")
         
+        if UserDefaults.standard.isAdult
+        {
+            // User has already confirmed they are an adult, so we don't need to request it again (which may take a few seconds).
+            self.isAdult = true
+        }
+        else
+        {
+            // User is either not an adult, or has not yet confirmed if they are one. Either way, we'll ask the system again.
+        }
+        
         do
         {
             try await RevenueCatManager.shared.start()
@@ -429,10 +439,12 @@ extension PurchaseManager
         if case .sharing(let ageRange) = response, let lowerBound = ageRange.lowerBound, lowerBound >= 18
         {
             self.isAdult = true
+            UserDefaults.standard.isAdult = true
         }
         else
         {
             self.isAdult = false
+            UserDefaults.standard.isAdult = false
         }
     }
 }
@@ -538,4 +550,7 @@ fileprivate extension UserDefaults
 {
     @NSManaged
     var hideIAPDisclosureScreen: Bool
+    
+    @NSManaged
+    var isAdult: Bool
 }
