@@ -207,13 +207,14 @@ class PurchaseManager
             }
         }
         
-        if #available(iOS 26.4, *), !ProcessInfo.processInfo.isiOSAppOnMac
+        if #available(iOS 26.4, *), self.distributor == .altStore
         {
+            // We can only use AppDistributor.eligibilityRegion when distributed with AltStore, otherwise it returns nil.
             self.commissionRegion = await AppDistributor.eligibilityRegion
         }
         else
         {
-            // Can't retrieve eligibilityRegion directly pre-iOS 26.4 or on macOS, so fall back to user's storefront region
+            // Can't retrieve eligibilityRegion directly, so fall back to user's storefront region
             self.commissionRegion = self.externalPurchaseRegion?.region
         }
         
@@ -222,6 +223,8 @@ class PurchaseManager
             // Set ExternalPurchaseRegion so its non-nil even when outside App Store, to make logic paths easier
             self.externalPurchaseRegion = ExternalPurchaseRegion(region: commissionRegion)
         }
+        
+        Logger.main.info("Apple Commission region: \(self.commissionRegion ?? "nil", privacy: .public)")
         
         do
         {
