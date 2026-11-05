@@ -66,9 +66,6 @@ struct FriendZonePatronsView: View
             
         }
         .task {
-            // User explicitly navigated to this screen, so allow fetching friend zone patrons.
-            UserDefaults.standard.shouldFetchFriendZonePatrons = true
-            
             if #available(iOS 17.5, *)
             {
                 FriendZoneManager.shared.updatePatronsIfNeeded()

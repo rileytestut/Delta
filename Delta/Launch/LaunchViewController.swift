@@ -120,11 +120,6 @@ extension LaunchViewController
         
         PatreonAPI.shared.refreshPatreonAccount()
         
-        if #available(iOS 17.5, *)
-        {
-            FriendZoneManager.shared.updatePatronsIfNeeded()
-        }
-        
         WFCManager.shared.updateKnownWFCServers()
         EventManager.shared.updateSupportedGameIDs()
         RemoteControllerSkinManager.shared.updateSkinsInBackground()

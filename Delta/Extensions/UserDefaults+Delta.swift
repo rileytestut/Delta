@@ -17,9 +17,6 @@ extension UserDefaults
 {
     @NSManaged var shouldRepairDatabase: Bool
     
-    @NSManaged var patronsRefreshID: String?
-    @NSManaged var shouldFetchFriendZonePatrons: Bool
-    
     @NSManaged var isExternalPurchaseLinkDisabled: Bool
     @NSManaged var isExternalPurchaseAlertDisabled: Bool
     @NSManaged var externalPurchaseLink: URL?

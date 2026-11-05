@@ -4,6 +4,14 @@
 <dict>
 	<key>com.apple.developer.declared-age-range</key>
 	<true/>
+	<key>com.apple.developer.icloud-container-identifiers</key>
+	<array>
+		<string>iCloud.com.rileytestut.Delta</string>
+	</array>
+	<key>com.apple.developer.icloud-services</key>
+	<array>
+		<string>CloudKit</string>
+	</array>
 	<key>com.apple.developer.storekit.custom-purchase-link.allowed-regions</key>
 	<array>
 		<string>hu</string>

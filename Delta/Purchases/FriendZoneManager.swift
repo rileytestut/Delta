@@ -7,6 +7,7 @@
 //
 
 import Foundation
+import CloudKit
 
 private extension URL
 {
@@ -20,6 +21,8 @@ private extension URL
 extension FriendZoneManager
 {
     static let didUpdatePatronsNotification = Notification.Name("com.rileytestut.Delta.didUpdateFriendZonePatrons")
+
+    private static let icloudContainerID = "iCloud.com.rileytestut.Delta"
     
     private struct Response: Decodable
     {
@@ -106,17 +109,9 @@ private extension FriendZoneManager
         
         UserDefaults.standard.externalPurchaseLink = response.externalPurchaseLink
         
-        let previousRefreshID = UserDefaults.standard.patronsRefreshID
-        guard response.refreshID != previousRefreshID && UserDefaults.standard.shouldFetchFriendZonePatrons else {
-            return
-        }
-        
         let context = DatabaseManager.shared.newBackgroundContext()
         
-        async let patreonPatrons = self.fetchPatreonPatrons(in: context)
-        async let revenueCatPatrons: [ManagedPatron] = [] //TODO: Re-enable fetching RevenueCat patrons once we can effectively fetch Friend Zone customers at scale.
-        
-        let allPatrons = try await revenueCatPatrons + patreonPatrons
+        let allPatrons = try await self.fetchCloudKitPatrons(in: context)
         
         try await context.perform {
             let patronIDs = allPatrons.map(\.identifier)
@@ -131,10 +126,63 @@ private extension FriendZoneManager
             try context.save()
         }
         
-        UserDefaults.standard.patronsRefreshID = response.refreshID
-        UserDefaults.standard.shouldFetchFriendZonePatrons = false // Disable fetching friend zone patrons until user navigates to Patreon screen again.
-                
         Logger.main.notice("Updated all Friend Zone patrons! Refresh ID: \(response.refreshID, privacy: .public)")
+    }
+    
+    func fetchCloudKitPatrons(in context: NSManagedObjectContext) async throws -> [ManagedPatron]
+    {
+        do
+        {
+            let database = CKContainer(identifier: FriendZoneManager.icloudContainerID).publicCloudDatabase
+            let desiredKeys: [CKRecord.FieldKey] = ["name", "identifier", "type"]
+            
+            let query = CKQuery(recordType: "FriendZonePatron", predicate: NSPredicate(value: true))
+            query.sortDescriptors = [NSSortDescriptor(key: "name", ascending: true)]
+            
+            var results = [(CKRecord.ID, Result<CKRecord, Error>)]()
+            
+            // Page through all results until there is no cursor left.
+            var (matchResults, cursor) = try await database.records(matching: query, desiredKeys: desiredKeys, resultsLimit: CKQueryOperation.maximumResults)
+            results += matchResults
+            
+            while let queryCursor = cursor
+            {
+                (matchResults, cursor) = try await database.records(continuingMatchFrom: queryCursor, desiredKeys: desiredKeys, resultsLimit: CKQueryOperation.maximumResults)
+                results += matchResults
+            }
+            
+            let records = results.compactMap { (recordID, result) in
+                do
+                {
+                    let record = try result.get()
+                    return record
+                }
+                catch
+                {
+                    Logger.main.error("Failed to fetch FriendZonePatron record \(recordID.recordName, privacy: .public). \(error.localizedDescription, privacy: .public)")
+                    return nil
+                }
+            }
+            
+            return await context.perform {
+                let patrons = records.compactMap { (record) -> ManagedPatron? in
+                    guard let name = record["name"] as? String, let identifier = record["identifier"] as? String else { return nil }
+                    
+                    let type = (record["type"] as? Int) ?? 0
+                    let isPatreonPatron = (type == 0)
+                    
+                    let patron = ManagedPatron(name: name, identifier: identifier, isPatreonPatron: isPatreonPatron, context: context)
+                    return patron
+                }
+                
+                return patrons
+            }
+        }
+        catch
+        {
+            Logger.main.error("Failed to update CloudKit Friend Zone patrons. \(error.localizedDescription, privacy: .public)")
+            throw error
+        }
     }
     
     func fetchPatreonPatrons(in context: NSManagedObjectContext) async throws -> [ManagedPatron]
