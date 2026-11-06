@@ -102,7 +102,7 @@ extension EditCheatViewController
             
             name = self.mutableCheat.name
             type = self.mutableCheat.type
-            code = self.mutableCheat.code.sanitized(with: self.selectedCheatFormat.allowedCodeCharacters)
+            code = self.mutableCheat.code
             symbolName = self.mutableCheat.effectiveSymbolName
         }
 
@@ -119,7 +119,6 @@ extension EditCheatViewController
         }
         
         self.nameTextField.text = name
-        self.codeTextView.text = code
         
         self.typeSegmentedControl.removeAllSegments()
         
@@ -136,6 +135,9 @@ extension EditCheatViewController
         {
             self.typeSegmentedControl.selectedSegmentIndex = 0
         }
+        
+        // Sanitize only once selectedCheatFormat matches the cheat's type, or we may strip characters valid for its format.
+        self.codeTextView.text = code.sanitized(with: self.selectedCheatFormat.allowedCodeCharacters)
         
         self.tableView.layoutIfNeeded() // Ensure icon cell exists before updateIconCell calls cellForRow(at:)
         self.updateIconCell(symbolName: symbolName)
