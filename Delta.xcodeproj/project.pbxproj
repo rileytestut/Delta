@@ -199,6 +199,7 @@
 		C6F24ADB2D64B5A0002F939F /* Lu-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = C6F24ADA2D64B5A0002F939F /* Lu-Info.plist */; };
 		CA0001072E60000100000007 /* ControllerSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA0001062E60000100000006 /* ControllerSettingsView.swift */; };
 		CA00010A2E6000010000000A /* SkinSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA0001092E60000100000009 /* SkinSettingsView.swift */; };
+		D5D0E1A12EC8000100000002 /* DownloadableSkinsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5D0E1A12EC8000100000001 /* DownloadableSkinsView.swift */; };
 		CA00010D2E6000010000000D /* AudioSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA00010C2E6000010000000C /* AudioSettingsView.swift */; };
 		CA0001102E60000100000010 /* VideoSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA00010F2E6000010000000F /* VideoSettingsView.swift */; };
 		CA0001192E60000100000019 /* CoresListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA0001182E60000100000018 /* CoresListView.swift */; };
@@ -812,6 +813,7 @@
 		C786AF1D2DDB6223BE2063CC /* Pods-Delta.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Delta.debug.xcconfig"; path = "Pods/Target Support Files/Pods-Delta/Pods-Delta.debug.xcconfig"; sourceTree = "<group>"; };
 		CA0001062E60000100000006 /* ControllerSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControllerSettingsView.swift; sourceTree = "<group>"; };
 		CA0001092E60000100000009 /* SkinSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkinSettingsView.swift; sourceTree = "<group>"; };
+		D5D0E1A12EC8000100000001 /* DownloadableSkinsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadableSkinsView.swift; sourceTree = "<group>"; };
 		CA00010C2E6000010000000C /* AudioSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioSettingsView.swift; sourceTree = "<group>"; };
 		CA00010F2E6000010000000F /* VideoSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoSettingsView.swift; sourceTree = "<group>"; };
 		CA0001182E60000100000018 /* CoresListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoresListView.swift; sourceTree = "<group>"; };
@@ -1144,6 +1146,7 @@
 				BF1DAD5C1D9F576000E752A7 /* PreferredControllerSkinsViewController.swift */,
 				CA0001092E60000100000009 /* SkinSettingsView.swift */,
 				BF04E6FE1DB8625C000F35D3 /* ControllerSkinsViewController.swift */,
+				D5D0E1A12EC8000100000001 /* DownloadableSkinsView.swift */,
 				BF99A5961DC2F9C400468E9E /* ControllerSkinTableViewCell.swift */,
 			);
 			path = "Controller Skins";
@@ -2834,6 +2837,7 @@
 				CA0001222E60000100000022 /* AdvancedSettingsView.swift in Sources */,
 				CA0001072E60000100000007 /* ControllerSettingsView.swift in Sources */,
 				CA00010A2E6000010000000A /* SkinSettingsView.swift in Sources */,
+				D5D0E1A12EC8000100000002 /* DownloadableSkinsView.swift in Sources */,
 				CA00010D2E6000010000000D /* AudioSettingsView.swift in Sources */,
 				CA0001102E60000100000010 /* VideoSettingsView.swift in Sources */,
 			);

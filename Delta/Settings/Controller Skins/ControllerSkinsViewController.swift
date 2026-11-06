@@ -7,6 +7,7 @@
 //
 
 import UIKit
+import SwiftUI
 
 import DeltaCore
 
@@ -72,6 +73,12 @@ extension ControllerSkinsViewController
         {
             self.navigationItem.rightBarButtonItems = [self.importControllerSkinButton]
         }
+        
+        let downloadSkinsButton = UIBarButtonItem(primaryAction: UIAction(title: String(localized: "More")) { [weak self] _ in
+            self?.showDownloadableSkins()
+        })
+        
+        self.navigationItem.rightBarButtonItems?.append(downloadSkinsButton)
     }
 
     override func didReceiveMemoryWarning()
@@ -217,6 +224,15 @@ private extension ControllerSkinsViewController
         let importController = ImportController(documentTypes: ["com.rileytestut.delta.skin"])
         importController.delegate = self
         self.present(importController, animated: true, completion: nil)
+    }
+
+    func showDownloadableSkins()
+    {
+        let downloadableSkinsView = DownloadableSkinsView(system: self.system, traits: self.traits)
+        
+        let hostingController = UIHostingController(rootView: downloadableSkinsView)
+        hostingController.modalPresentationStyle = .formSheet
+        self.present(hostingController, animated: true)
     }
 }
 
