@@ -18,6 +18,8 @@ import SwiftUI
 
 private var pageKey: Int = 0
 
+private let previousPageUserInfoKey = "previousPageIdentifier"
+
 extension GameCollectionViewController
 {
     fileprivate var page: Page?
@@ -37,17 +39,27 @@ fileprivate enum Page: Equatable
     case recentlyPlayed
     case gameCollection(GameCollection)
     
+    var identifier: String
+    {
+        switch self
+        {
+        case .favorites: return "favorites"
+        case .recentlyPlayed: return "recentlyPlayed"
+        case .gameCollection(let collection): return collection.identifier
+        }
+    }
+    
     var pageIndicator: PageIndicator
     {
         switch self
         {
         case .favorites:
-            return PageIndicator(id: "favorites", image: UIImage(systemName: "star.fill")!, alwaysShowsImage: true)
+            return PageIndicator(id: self.identifier, image: UIImage(systemName: "star.fill")!, alwaysShowsImage: true)
         case .recentlyPlayed:
-            return PageIndicator(id: "recentlyPlayed", image: UIImage(systemName: "clock.fill")!, alwaysShowsImage: true, imageScale: 0.8)
+            return PageIndicator(id: self.identifier, image: UIImage(systemName: "clock.fill")!, alwaysShowsImage: true, imageScale: 0.8)
         case .gameCollection(let collection):
             let icon = collection.system?.controllerIcon ?? UIImage(systemName: "gamecontroller.fill")!
-            return PageIndicator(id: collection.identifier, image: icon)
+            return PageIndicator(id: self.identifier, image: icon)
         }
     }
 }
@@ -334,6 +346,17 @@ extension GamesViewController
         self.isReturningFromGame = false
     }
     
+    override func viewWillDisappear(_ animated: Bool)
+    {
+        super.viewWillDisappear(animated)
+        
+        // Remember current page so we can return to it after closing a game.
+        let viewController = self.pageViewController.viewControllers?.first as? GameCollectionViewController
+        // DeltaOperator's tab switching creates pages without setting `page`, so fall back to gameCollection.
+        let page: Page? = viewController?.page ?? viewController?.gameCollection.map { .gameCollection($0) }
+        self.previousPageIdentifier = page?.identifier
+    }
+    
     override func didReceiveMemoryWarning()
     {
         super.didReceiveMemoryWarning()
@@ -465,6 +488,26 @@ private extension GamesViewController
 // MARK: - Helper Methods -
 private extension GamesViewController
 {
+    // Stored per-scene since each window has its own previous page.
+    var previousPageIdentifier: String? {
+        get {
+            return self.sceneSession?.userInfo?[previousPageUserInfoKey] as? String
+        }
+        set {
+            guard let sceneSession = self.sceneSession else { return }
+            
+            var userInfo = sceneSession.userInfo ?? [:]
+            userInfo[previousPageUserInfoKey] = newValue
+            sceneSession.userInfo = userInfo
+        }
+    }
+    
+    var sceneSession: UISceneSession? {
+        // Our view may not be in a window yet during viewWillAppear(), so fall back to presenting view controller's window.
+        let window = self.view.window ?? self.presentingViewController?.view.window
+        return window?.windowScene?.session
+    }
+    
     func viewControllerForIndex(_ index: Int) -> GameCollectionViewController?
     {
         let pages = self.pages // Cache so we don't regenerate every time
@@ -546,7 +589,15 @@ private extension GamesViewController
             // Reset page view controller if currently hidden or current child should view controller no longer exists
             if self.pageViewController.view.isHidden || resetPageViewController
             {
-                let index = min(1, self.pages.count - 1) // Recents page, or first game system
+                var index = min(1, self.pages.count - 1) // Recents page, or first game system
+                
+                if self.isReturningFromGame,
+                   let previousPageIdentifier = self.previousPageIdentifier,
+                   let previousIndex = self.pages.firstIndex(where: { $0.identifier == previousPageIdentifier })
+                {
+                    // Return to whichever page the game was launched from.
+                    index = previousIndex
+                }
                 
                 if let viewController = self.viewControllerForIndex(index)
                 {
