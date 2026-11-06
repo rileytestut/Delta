@@ -20,6 +20,10 @@ struct AdvancedSettingsView: View
     @AppStorage(Settings.Name.customFastForwardAllowUnrestrictedSpeeds.rawValue)
     private var allowUnrestrictedSpeeds: Bool = false
 
+    private var isSpeedLimitEnabled: Binding<Bool> {
+        Binding(get: { !allowUnrestrictedSpeeds }, set: { allowUnrestrictedSpeeds = !$0 })
+    }
+    
     var body: some View {
         Form {
             if UIApplication.shared.supportsMultipleScenes
@@ -42,14 +46,14 @@ struct AdvancedSettingsView: View
             }
             
             Section {
-                Toggle("Allow Speeds Up to 8x", isOn: $allowUnrestrictedSpeeds)
+                Toggle("Speed Limit", isOn: isSpeedLimitEnabled)
                     .onChange(of: allowUnrestrictedSpeeds) { _, newValue in
                         Settings.features.customFastForward.allowUnrestrictedSpeeds = newValue
                     }
             } header: {
                 Text("Fast Forward")
             } footer: {
-                Text("Allow fast forwarding beyond a system's supported maximum.")
+                Text("Limits fast forward speed to each system's supported maximum.")
             }
 
             Section {
