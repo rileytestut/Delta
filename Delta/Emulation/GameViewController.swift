@@ -270,6 +270,16 @@ class GameViewController: DeltaCore.GameViewController
     private var achievementsTracker: AchievementsTracker?
     private var isPreparingAchievements = false
     
+    @available(iOS 27.0, *)
+    private var displayRegistration: UISceneAccessoryRegistration? {
+        get { _displayRegistration as? UISceneAccessoryRegistration }
+        set { _displayRegistration = newValue }
+    }
+    private var _displayRegistration: AnyObject?
+    
+    // iOS 27+: Passed to our scene accessory, so we can recognize the external display scene the system presents for this window.
+    private let externalDisplayIdentifier = UUID().uuidString
+    
     override var shouldAutorotate: Bool {
         return !self.isGyroActive && !self.isShowingCover
     }
@@ -597,6 +607,18 @@ extension GameViewController
         ])
         
         self.updateControllers()
+        
+        // Register the accessory so the system can present this content on an external display.
+        if #available(iOS 27.0, *)
+        {
+            let configuration = UISceneConfiguration()
+            configuration.sceneClass = ExternalDisplayScene.self
+            configuration.delegateClass = ExternalDisplaySceneDelegate.self
+            
+            let accessory = UISceneAccessory.externalNonInteractive(sceneConfiguration: configuration, userInfo: self.externalDisplayIdentifier)
+            self.displayRegistration = self.registerSceneAccessory(accessory)
+            self.displayRegistration?.isEnabled = Settings.supportsExternalDisplays
+        }
     }
     
     override func viewDidAppear(_ animated: Bool)
@@ -1135,9 +1157,9 @@ private extension GameViewController
         {
             var touchControllerSkin = TouchControllerSkin(controllerSkin: controllerSkin)
             
-            if UIApplication.shared.isExternalDisplayConnected
+            if let scene = UIApplication.shared.externalDisplayScene, self.canUseExternalDisplay(scene)
             {
-                // Only show touch screen if external display is connected.
+                // Only show touch screen if this game is on an external display.
                 touchControllerSkin.screenPredicate = { $0.isTouchScreen }
             }
             
@@ -1199,7 +1221,7 @@ private extension GameViewController
                 gameView.isHidden = true
             }
         }
-        else if UIApplication.shared.isExternalDisplayConnected
+        else if let scene = UIApplication.shared.externalDisplayScene, self.canUseExternalDisplay(scene)
         {
             // AirPlaying, hide all (non-touch) screens.
             
@@ -2134,8 +2156,17 @@ extension GameViewController
 
 private extension GameViewController
 {
+    // iOS 27+: Each game window registers its own scene accessory, so only use the external display scene presented for this window.
+    // accessoryIdentifier is nil before iOS 27, where all game windows share a single external display scene.
+    func canUseExternalDisplay(_ scene: ExternalDisplayScene) -> Bool
+    {
+        return scene.accessoryIdentifier == nil || scene.accessoryIdentifier == self.externalDisplayIdentifier
+    }
+    
     func connectExternalDisplay(for scene: ExternalDisplayScene)
     {
+        guard self.canUseExternalDisplay(scene) else { return }
+        
         // hasKeyboardFocus is false when enabling AirPlay via Control Center, so can't rely on that.
         // guard let windowScene = self.view.window?.windowScene, windowScene.hasKeyboardFocus else { return }
         
@@ -2938,6 +2969,12 @@ private extension GameViewController
             
         case .pauseWhileInactive: self.automaticallyPausesWhileInactive = Settings.pauseWhileInactive
         case .supportsExternalDisplays:
+            if #available(iOS 27.0, *)
+            {
+                // Update before checking for a connected scene, so the system knows whether to present the accessory when a display connects.
+                self.displayRegistration?.isEnabled = Settings.supportsExternalDisplays
+            }
+            
             // May return nil if Settings.supportsExternalDisplays is false
             // guard let externalDisplayScene = UIApplication.shared.externalDisplayScene else { break }
             
@@ -3273,7 +3310,19 @@ private extension GameViewController
     @objc func sceneWillConnect(with notification: Notification)
     {
         guard let scene = notification.object as? ExternalDisplayScene, Settings.supportsExternalDisplays else { return }
-        self.connectExternalDisplay(for: scene)
+        
+        if #available(iOS 27.0, *)
+        {
+            // ExternalDisplaySceneDelegate may not have stored the scene's accessoryIdentifier yet,
+            // so wait until the scene finishes connecting before connectExternalDisplay(for:) checks it.
+            DispatchQueue.main.async {
+                self.connectExternalDisplay(for: scene)
+            }
+        }
+        else
+        {
+            self.connectExternalDisplay(for: scene)
+        }
     }
     
     @objc func sceneDidDisconnect(with notification: Notification)

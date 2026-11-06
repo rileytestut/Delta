@@ -31,6 +31,9 @@ class ExternalDisplayScene: UIWindowScene
 {
     let gameViewController = DeltaCore.GameViewController()
     
+    // iOS 27+: Identifies the game window whose scene accessory this scene presents.
+    var accessoryIdentifier: String?
+    
     var game: GameProtocol? {
         get { self.gameViewController.game }
         set { self.gameViewController.game = newValue }
@@ -50,6 +53,12 @@ class ExternalDisplaySceneDelegate: UIResponder, UIWindowSceneDelegate
         // This delegate does not imply the connecting scene or session are new (see `application:configurationForConnectingSceneSession` instead).
         guard let externalDisplayScene = scene as? ExternalDisplayScene else { return }
         self.scene = externalDisplayScene
+        
+        if #available(iOS 27.0, *)
+        {
+            // GameViewController passes its identifier when registering its scene accessory.
+            externalDisplayScene.accessoryIdentifier = connectionOptions.sceneAccessoryUserInfo as? String
+        }
         
         // If we don't attach a window, iOS won't show the scene.
         if Settings.supportsExternalDisplays
