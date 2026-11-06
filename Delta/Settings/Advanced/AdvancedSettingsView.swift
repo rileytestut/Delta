@@ -16,7 +16,14 @@ struct AdvancedSettingsView: View
 
     @AppStorage(Settings.Name.pauseWhileInactive.rawValue)
     private var pauseWhileInactive: Bool = true
+    
+    @AppStorage(Settings.Name.customFastForwardAllowUnrestrictedSpeeds.rawValue)
+    private var allowUnrestrictedSpeeds: Bool = false
 
+    private var isSpeedLimitEnabled: Binding<Bool> {
+        Binding(get: { !allowUnrestrictedSpeeds }, set: { allowUnrestrictedSpeeds = !$0 })
+    }
+    
     var body: some View {
         Form {
             if UIApplication.shared.supportsMultipleScenes
@@ -36,6 +43,17 @@ struct AdvancedSettingsView: View
                 } footer: {
                     Text("Automatically pause games when they are not the active window.")
                 }
+            }
+            
+            Section {
+                Toggle("Speed Limit", isOn: isSpeedLimitEnabled)
+                    .onChange(of: allowUnrestrictedSpeeds) { _, newValue in
+                        Settings.features.customFastForward.allowUnrestrictedSpeeds = newValue
+                    }
+            } header: {
+                Text("Fast Forward")
+            } footer: {
+                Text("Limits fast forward speed to each system's supported maximum.")
             }
 
             Section {
