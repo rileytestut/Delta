@@ -9,6 +9,9 @@
 import SwiftUI
 import CoreData
 
+import DeltaCore
+import MelonDSDeltaCore
+
 @available(iOS 26, *)
 extension CheatsView
 {
@@ -88,6 +91,9 @@ struct CheatsView: View
     @SwiftUI.State
     private var isVisible: Bool = false
     
+    @SwiftUI.State
+    private var cheatBaseCheats: [CheatMetadata]?
+    
     init(hostingViewController: HostingController)
     {
         self.hostingViewController = hostingViewController
@@ -131,6 +137,8 @@ struct CheatsView: View
         }
         .task { @MainActor in
             isVisible = true // View is now on screen, so we can load cheats without deadlock.
+            
+            await fetchCheatBaseCheats()
         }
     }
     
@@ -184,11 +192,37 @@ struct CheatsView: View
         }
     }
     
+    @ViewBuilder
     private var addCheatButton: some View {
-        Button {
-            add()
-        } label: {
-            Image(systemName: "plus")
+        // CheatBase only contains DS cheats for now, so hide option completely for other systems.
+        if hostingViewController.game.type == .ds
+        {
+            let hasNoCheatBaseCheats = cheatBaseCheats?.isEmpty == true
+            
+            Menu {
+                Button {
+                    add()
+                } label: {
+                    Label("New Cheat Code", systemImage: "square.and.pencil")
+                }
+                
+                Button {
+                    searchCheatBase()
+                } label: {
+                    Label(hasNoCheatBaseCheats ? "No Cheats in CheatBase" : "Search CheatBase", systemImage: "magnifyingglass")
+                }
+                .disabled(hasNoCheatBaseCheats)
+            } label: {
+                Image(systemName: "plus")
+            }
+        }
+        else
+        {
+            Button {
+                add()
+            } label: {
+                Image(systemName: "plus")
+            }
         }
     }
 }
@@ -290,5 +324,75 @@ private extension CheatsView
 
         let navigationController = UINavigationController(rootViewController: editCheatViewController)
         hostingViewController.present(navigationController, animated: true, completion: nil)
+    }
+    
+    func fetchCheatBaseCheats() async
+    {
+        // CheatBase only contains DS cheats for now.
+        guard hostingViewController.game.type == .ds, cheatBaseCheats == nil else { return }
+        
+        do
+        {
+            let cheatBase = try CheatBase()
+            cheatBaseCheats = try await cheatBase.cheats(for: hostingViewController.game) ?? []
+        }
+        catch
+        {
+            Logger.main.error("Failed to prefetch cheats from CheatBase. \(error, privacy: .public)")
+        }
+    }
+    
+    func searchCheatBase()
+    {
+        var rootView = CheatBaseView(game: hostingViewController.game, cheats: cheatBaseCheats)
+        rootView.cancellationHandler = {
+            hostingViewController.presentedViewController?.dismiss(animated: true)
+        }
+        
+        rootView.selectionHandler = { cheatMetadata in
+            // Save after dismissing so any error alert can be presented.
+            hostingViewController.presentedViewController?.dismiss(animated: true) {
+                saveCheatMetadata(cheatMetadata)
+            }
+        }
+        
+        let cheatBaseViewController = UIHostingController(rootView: rootView)
+        hostingViewController.present(cheatBaseViewController, animated: true, completion: nil)
+    }
+    
+    func saveCheatMetadata(_ cheatMetadata: CheatMetadata)
+    {
+        DatabaseManager.shared.performBackgroundTask { context in
+            do
+            {
+                guard let cheatType = cheatMetadata.device.cheatType, let cheatFormat = cheatMetadata.device.cheatFormat else { throw CheatValidator.Error.unknownCheatType }
+                
+                let cheat = Cheat(context: context)
+                cheat.name = cheatMetadata.name
+                cheat.type = cheatType
+                cheat.isEnabled = true
+                
+                let sanitizedCode = cheatMetadata.code.components(separatedBy: .whitespacesAndNewlines).joined()
+                let formattedCode = sanitizedCode.formatted(with: cheatFormat)
+                cheat.code = formattedCode
+                
+                let game = context.object(with: hostingViewController.game.objectID) as! Game
+                cheat.game = game
+                
+                let validator = CheatValidator(format: cheatFormat, managedObjectContext: context)
+                try validator.validate(cheat)
+                
+                hostingViewController.activateCheat?(cheat)
+                
+                try context.save()
+            }
+            catch
+            {
+                DispatchQueue.main.async {
+                    let alertController = UIAlertController(title: String(localized: "Unable to Add Cheat"), error: error)
+                    hostingViewController.present(alertController, animated: true, completion: nil)
+                }
+            }
+        }
     }
 }

@@ -112,9 +112,20 @@ struct CheatBaseView: View
             .navigationTitle(Text(game?.name ?? "CheatBase"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") {
-                        cancellationHandler?()
+                if #available(iOS 26, *)
+                {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(role: .close) {
+                            cancellationHandler?()
+                        }
+                    }
+                }
+                else
+                {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") {
+                            cancellationHandler?()
+                        }
                     }
                 }
             }
