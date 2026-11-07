@@ -14,6 +14,7 @@ struct AchievementsError: CustomNSError
     static let unknown: Int = 0
     static let notAuthenticated: Int = 1
     static let unsupportedSystem: Int = 2
+    static let unsupportedGame: Int = 3
     
     static var errorDomain: String { "AchievementsError" }
     

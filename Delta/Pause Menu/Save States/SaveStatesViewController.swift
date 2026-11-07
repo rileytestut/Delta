@@ -92,6 +92,9 @@ class SaveStatesViewController: UICollectionViewController
     
     var mode = Mode.loading
     
+    // Previews are disabled when true so they can't be abused to load save states.
+    var isHardcoreModeActive = false
+    
     var theme = Theme.translucent {
         didSet {
             if self.isViewLoaded
@@ -1390,7 +1393,7 @@ extension SaveStatesViewController
         
         return UIContextMenuConfiguration(identifier: indexPath as NSIndexPath, previewProvider: { [weak self] in
             guard let self = self, Settings.isPreviewsEnabled, self.filter != .incompatible,
-                  (!AchievementsManager.shared.isAuthenticated || !Settings.features.retroAchievements.isHardcoreModeEnabled) // Disable preview in hardcore mode so it can't be abused to load state
+                  !self.isHardcoreModeActive // Disable preview in hardcore mode so it can't be abused to load state
             else { return nil }
             
             let previewGameViewController = self.makePreviewGameViewController(for: saveState)

@@ -269,6 +269,7 @@ class GameViewController: DeltaCore.GameViewController
     
     private var achievementsTracker: AchievementsTracker?
     private var isPreparingAchievements = false
+    private var hasGameAchievements: Bool? // nil until RetroAchievements finishes loading the game
     
     @available(iOS 27.0, *)
     private var displayRegistration: UISceneAccessoryRegistration? {
@@ -752,6 +753,7 @@ extension GameViewController
             pauseViewController.pauseText = (self.game as? Game)?.name ?? NSLocalizedString("Delta", comment: "")
             pauseViewController.emulatorCore = self.emulatorCore
             pauseViewController.saveStatesViewControllerDelegate = self
+            pauseViewController.isHardcoreModeActive = self.isHardcoreModeActive
             pauseViewController.cheatsViewControllerDelegate = self
             pauseViewController.closeButtonTitle = self.isGameScene ? NSLocalizedString("Close", comment: "") : NSLocalizedString("Main Menu", comment: "")
             pauseViewController.showsCloseButton = !self.isEventActive
@@ -849,8 +851,7 @@ extension GameViewController
                 }
             }
             
-            if let game = self.game as? Game, AchievementsManager.shared.isAuthenticated,
-               game.settings[.retroAchievementsEnabled] as? Bool ?? true, Settings.features.retroAchievements.isHardcoreModeEnabled
+            if self.isHardcoreModeActive
             {
                 // Saving save states is fine, just not loading them
                 // pauseViewController.saveStateItem = nil
@@ -2019,7 +2020,7 @@ extension GameViewController
     
     @objc func performQuickLoadAction()
     {
-        guard !AchievementsManager.shared.isAuthenticated || !Settings.features.retroAchievements.isHardcoreModeEnabled else {
+        guard !self.isHardcoreModeActive else {
             // Disable loading save states when using RetroAchievements and Hardcore Mode
             return
         }
@@ -2852,9 +2853,19 @@ extension GameViewController: NSUserActivityDelegate
 //MARK: - RetroAchievements
 private extension GameViewController
 {
+    var isHardcoreModeActive: Bool {
+        guard let game = self.game as? Game, AchievementsManager.shared.isAuthenticated,
+              game.settings[.retroAchievementsEnabled] as? Bool ?? true, Settings.features.retroAchievements.isHardcoreModeEnabled
+        else { return false }
+        // Restrict until we know the game has no achievements.
+        return self.hasGameAchievements ?? true
+    }
+    
     func startTrackingAchievements()
     {
         NotificationCenter.default.removeObserver(self, name: AchievementsTracker.didUnlockAchievementNotification, object: self.achievementsTracker)
+        
+        self.hasGameAchievements = nil // Clear previous game's value
         
         guard let emulatorCore, let game = self.game as? Game, AchievementsManager.shared.isAuthenticated, game.settings[.retroAchievementsEnabled] as? Bool ?? true
         else { return }
@@ -2870,6 +2881,7 @@ private extension GameViewController
                 NotificationCenter.default.addObserver(self, selector: #selector(GameViewController.didUnlockAchievement(with:)), name: AchievementsTracker.didUnlockAchievementNotification, object: tracker)
                 
                 self.achievementsTracker = tracker
+                self.hasGameAchievements = tracker.hasAchievementsOrLeaderboards
                 
                 if #available (iOS 26.0, *)
                 {
@@ -2878,6 +2890,15 @@ private extension GameViewController
                     }
                     toastView.show(in: self.view, duration: 4.0)
                 }
+            }
+            catch let error as AchievementsError where error.errorCode == AchievementsError.unsupportedGame
+            {
+                // RetroAchievements has no achievements for this game (version), so don't apply hardcore restrictions, but let user know so they can switch games.
+                self.hasGameAchievements = false
+                Logger.main.info("Not tracking achievements for game \(game.name). \(error.localizedDescription, privacy: .public)")
+                
+                let toastView = RSTToastView(text: String(localized: "Achievements Unavailable"), detailText: error.message)
+                self.show(toastView)
             }
             catch
             {

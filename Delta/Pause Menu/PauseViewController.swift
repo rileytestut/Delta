@@ -56,6 +56,7 @@ class PauseViewController: UIViewController, PauseInfoProviding
     
     /// Save States
     weak var saveStatesViewControllerDelegate: SaveStatesViewControllerDelegate?
+    var isHardcoreModeActive = false
     
     /// Events
     var startEventHandler: ((Event) -> Void)?
@@ -198,6 +199,7 @@ extension PauseViewController
             saveStatesViewController.game = self.emulatorCore?.game as? Game
             saveStatesViewController.emulatorCore = self.emulatorCore
             saveStatesViewController.mode = self.saveStatesViewControllerMode
+            saveStatesViewController.isHardcoreModeActive = self.isHardcoreModeActive
             
         case "cheats":
             let cheatsViewController = segue.destination as! CheatsViewController

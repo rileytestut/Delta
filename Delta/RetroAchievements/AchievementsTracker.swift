@@ -16,6 +16,9 @@ extension AchievementsTracker
     static let didUnlockAchievementNotification = Notification.Name("DLTADidUnlockAchievementNotification")
     
     static let achievementUserInfoKey: String = "achievement"
+    
+    // RetroAchievements identifies unsupported game versions (e.g. incompatible hashes) with "virtual" game IDs greater than this.
+    private static let minimumVirtualGameID: UInt32 = 1_000_000_000
 }
 
 final class AchievementsTracker
@@ -83,6 +86,11 @@ final class AchievementsTracker
 
 extension AchievementsTracker
 {
+    // Hardcore mode only matters if there's something to earn.
+    var hasAchievementsOrLeaderboards: Bool {
+        return rc_client_has_achievements(self.client) != 0 || rc_client_has_leaderboards(self.client) != 0
+    }
+    
     @discardableResult
     func start() async throws -> AchievementsManager.Game
     {
@@ -124,6 +132,12 @@ extension AchievementsTracker
                     return
                 }
                 
+                guard gameInfo.pointee.id <= AchievementsTracker.minimumVirtualGameID else {
+                    // Server returned a placeholder "Unsupported Game Version" game with a single warning achievement, so treat as unsupported.
+                    continuation.resume(throwing: AchievementsError(errorCode: AchievementsError.unsupportedGame, message: String(localized: "This version of the game is not supported by RetroAchievements.")))
+                    return
+                }
+                
                 let title = String(cString: gameInfo.pointee.title)
                 let avatarURL = URL { buffer, size in
                     rc_client_game_get_image_url(gameInfo, buffer, size)
@@ -140,6 +154,10 @@ extension AchievementsTracker
                                                     totalAchievements: Int(summary.num_core_achievements),
                                                     currentPoints: Int(summary.points_unlocked))
                 continuation.resume(returning: game)
+            }
+            else if result == RC_NO_GAME_LOADED
+            {
+                continuation.resume(throwing: AchievementsError(errorCode: AchievementsError.unsupportedGame, message: String(localized: "This game is not recognized by RetroAchievements.")))
             }
             else
             {
