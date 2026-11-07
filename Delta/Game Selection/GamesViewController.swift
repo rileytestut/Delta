@@ -104,10 +104,10 @@ class GamesViewController: UIViewController
     fileprivate var pages: [Page] {
         var result: [Page] = []
         let gameCollections = self.fetchedResultsController.fetchedObjects as? [GameCollection] ?? []
-        if !gameCollections.isEmpty {
+        if !gameCollections.isEmpty && Settings.showFavorites {
             result.append(.favorites)
         }
-        if self.hasRecentlyPlayed {
+        if self.hasRecentlyPlayed && Settings.showRecentlyPlayed {
             result.append(.recentlyPlayed)
         }
         result += gameCollections.map { .gameCollection($0) }
@@ -570,7 +570,7 @@ private extension GamesViewController
             else
             {
                 resetPageViewController = true
-                self.pageControl.model.currentPage = min(1, self.pages.count - 1)
+                self.pageControl.model.currentPage = self.pages.firstIndex(where: { $0 != .favorites }) ?? 0
             }
         }
         
@@ -590,7 +590,7 @@ private extension GamesViewController
             // Reset page view controller if currently hidden or current child should view controller no longer exists
             if self.pageViewController.view.isHidden || resetPageViewController
             {
-                var index = min(1, self.pages.count - 1) // Recents page, or first game system
+                var index = self.pages.firstIndex(where: { $0 != .favorites }) ?? 0 // Recently Played, or first game system
                 
                 if self.isReturningFromGame,
                    let previousPageIdentifier = self.previousPageIdentifier,
@@ -843,6 +843,12 @@ private extension GamesViewController
     
     @objc func settingsDidChange(_ notification: Notification)
     {
+        let settingsName = notification.userInfo?[Settings.NotificationUserInfoKey.name] as? Settings.Name
+        if settingsName == .showFavorites || settingsName == .showRecentlyPlayed
+        {
+            self.updateSections(animated: true)
+        }
+        
         guard let emulatorCore = self.activeEmulatorCore else { return }
         guard let game = emulatorCore.game as? Game else { return }
         
