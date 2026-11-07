@@ -8,15 +8,12 @@
 
 import SwiftUI
 
-extension BecomePatronButton
-{
-    static let didPressNotification = Notification.Name("DLTADidPressBecomePatronButtonNotification")
-}
-
 struct BecomePatronButton: View
 {
     var body: some View {
-        Button(action: showPatreonSettings) {
+        NavigationLink {
+            SupportDeltaView()
+        } label: {
             ZStack(alignment: .leading) {
                 RoundedRectangle(cornerRadius: 15, style: .continuous)
                     .fill(Color.accentColor)
@@ -35,13 +32,5 @@ struct BecomePatronButton: View
             .padding(.horizontal, -16) // Expand beyond header bounds
             .multilineTextAlignment(.leading)
         }
-    }
-}
-
-private extension BecomePatronButton
-{
-    func showPatreonSettings()
-    {
-        NotificationCenter.default.post(name: Self.didPressNotification, object: nil)
     }
 }

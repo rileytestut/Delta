@@ -148,7 +148,6 @@ class SettingsViewController: UITableViewController
         NotificationCenter.default.addObserver(self, selector: #selector(SettingsViewController.settingsDidChange(with:)), name: Settings.didChangeNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(SettingsViewController.externalGameControllerDidConnect(_:)), name: .externalGameControllerDidConnect, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(SettingsViewController.externalGameControllerDidDisconnect(_:)), name: .externalGameControllerDidDisconnect, object: nil)
-        NotificationCenter.default.addObserver(self, selector: #selector(SettingsViewController.didPressExperimentalFeaturesPatreonButton(_:)), name: BecomePatronButton.didPressNotification, object: nil)
         
         if #available(iOS 17.5, *)
         {
@@ -585,11 +584,6 @@ private extension SettingsViewController
     @objc func didUpdateRevenueCatCustomerInfo(_ notification: Notification)
     {
         self.tableView.reloadData()
-    }
-    
-    @objc func didPressExperimentalFeaturesPatreonButton(_ notification: Notification)
-    {
-        self.performSegue(withIdentifier: "joinPatreonSegue", sender: nil)
     }
 }
 
