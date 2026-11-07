@@ -64,7 +64,7 @@ struct MinorSettingsView: View
             } header: {
                 Text("Game Library")
             } footer: {
-                Text("Choose which pages appear in your game library.")
+                Text("Customize which pages appear in your game library.")
             }
 
             Section {
