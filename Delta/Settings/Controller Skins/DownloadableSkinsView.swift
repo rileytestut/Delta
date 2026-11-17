@@ -244,6 +244,9 @@ struct DownloadableSkinsView: View
     @State
     private var viewModel = ViewModel()
     
+    @State
+    private var skinToDownload: Skin?
+    
     @Environment(\.dismiss)
     private var dismiss
     
@@ -284,6 +287,20 @@ struct DownloadableSkinsView: View
             } message: { error in
                 Text(error.localizedDescription)
             }
+            .alert("Download “\(skinToDownload?.name ?? "")”?", item: $skinToDownload) { skin in
+                Button("Download") {
+                    Task {
+                        // Return to skin picker, which now lists the new skin.
+                        if await viewModel.install(skin)
+                        {
+                            dismiss()
+                        }
+                    }
+                }
+                .keyboardShortcut(.defaultAction)
+                
+                Button("Cancel", role: .cancel) {}
+            }
             .toolbar {
                 if #available(iOS 26, *)
                 {
@@ -320,13 +337,7 @@ private extension DownloadableSkinsView
         
         return Section {
             Button {
-                Task {
-                    // Return to skin picker, which now lists the new skin.
-                    if await viewModel.install(skin)
-                    {
-                        dismiss()
-                    }
-                }
+                skinToDownload = skin
             } label: {
                 if let image = viewModel.previewImages[skin.id]
                 {
