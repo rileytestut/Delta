@@ -85,6 +85,8 @@ class PurchaseManager
 {
     static let shared = PurchaseManager()
     
+    private var isPrepared: Bool = false
+    
     private(set) var isActivePatron: Bool = false
     
     var supportsExternalPurchases: Bool {
@@ -275,11 +277,18 @@ class PurchaseManager
                 self.updateIsActivePatron()
             }
         }
+        
+        self.isPrepared = true
+        
+        // update() does nothing until we're prepared, so call it now.
+        self.update()
     }
     
     @MainActor // @MainActor because some observers expect changes to happen on main thread.
     func update()
     {
+        guard self.isPrepared else { return }
+        
         guard !self.isExperimentalFeaturesAvailable else { return }
         
         Logger.purchases.info("Experimental Features are no longer available, disabling all...")
