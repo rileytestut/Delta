@@ -487,7 +487,7 @@ private extension GamesViewController
 }
 
 // MARK: - Helper Methods -
-private extension GamesViewController
+internal extension GamesViewController
 {
     // Stored per-scene since each window has its own previous page.
     var previousPageIdentifier: String? {
@@ -583,12 +583,12 @@ private extension GamesViewController
         self.pageControl.setHidden(sections < 2, animated: false)
         
         // Operator: show or hide cartridge status on empty placeholder
-        self.updateOperatorPlaceholderVisibility(sectionCount: sections)
+        self.updateOperatorPlaceholderVisibility(sectionCount: sections, isLibraryHidden: self.pageViewController.view.isHidden)
 
         if sections > 0
         {
             // Reset page view controller if currently hidden or current child should view controller no longer exists
-            if self.pageViewController.view.isHidden || resetPageViewController
+            if (self.pageViewController.view.isHidden || resetPageViewController), !self.isOperatorImportTransferring
             {
                 var index = self.pages.firstIndex(where: { $0 != .favorites }) ?? 0 // Recently Played, or first game system
                 
@@ -612,7 +612,7 @@ private extension GamesViewController
                     self.pageControl.model.currentPage = index
                 }
             }
-            else
+            else if !self.isOperatorImportTransferring
             {
                 self.pageViewController.setViewControllers(self.pageViewController.viewControllers, direction: .forward, animated: false, completion: nil)
             }
