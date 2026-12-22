@@ -110,6 +110,18 @@ class GameViewController: DeltaCore.GameViewController
             if oldValue?.fileURL != game?.fileURL
             {
                 self.shouldResetSustainedInputs = true
+                self.virtualControllerView.deactivateAllInputs()
+            }
+            
+            if self.isFullScreen && game?.type != .ds
+            {
+                self.isFullScreen = false
+                self.isVirtualControllerHidden = false
+                
+                if self.isViewLoaded
+                {
+                    self.hideFullScreenButton()
+                }
             }
             
             self.updateControllers()
@@ -231,8 +243,20 @@ class GameViewController: DeltaCore.GameViewController
     private var repositionResetButtonTimer: Timer?
     
     private var isFullScreen: Bool = false
+    private var isVirtualControllerHidden: Bool = false
+    private var fullScreenControlsStackView: UIStackView!
+    private var fullScreenControlsLeadingConstraint: NSLayoutConstraint!
+    private var fullScreenControlsCenterXConstraint: NSLayoutConstraint!
     private var fullScreenButton: UIButton!
+    private var virtualControlsToggleButton: UIButton!
     private var fullScreenButtonTimer: Timer?
+    
+    private lazy var virtualControllerView: FullScreenVirtualControllerView = {
+        let view = FullScreenVirtualControllerView()
+        view.translatesAutoresizingMaskIntoConstraints = false
+        view.isHidden = true
+        return view
+    }()
     
     private var previousHorizontalSizeClass: UIUserInterfaceSizeClass?
     
@@ -477,6 +501,8 @@ extension GameViewController
         self.view.layoutIfNeeded()
         
         self.controllerView.translucentControllerSkinOpacity = Settings.translucentControllerSkinOpacity
+        self.virtualControllerView.controlsAlpha = Settings.translucentControllerSkinOpacity
+        self.virtualControllerView.isHapticFeedbackEnabled = Settings.isButtonHapticFeedbackEnabled
         
         // Sustain Button
         self.sustainButtonsContentView = UIView(frame: CGRect(x: 0, y: 0, width: self.gameView.bounds.width, height: self.gameView.bounds.height))
@@ -532,7 +558,10 @@ extension GameViewController
             self.view.addInteraction(hingeInteraction)
         }
         
-        // Full Screen button
+        // Virtual Controller Overlay (Full Screen DS without external controller)
+        self.view.addSubview(self.virtualControllerView)
+        
+        // Full Screen Controls (Exit Full Screen + Toggle Virtual Controls)
         var fullScreenButtonConfiguration: UIButton.Configuration
         if #available(iOS 26, *)
         {
@@ -552,8 +581,24 @@ extension GameViewController
             self?.exitFullScreen()
         })
         self.fullScreenButton.translatesAutoresizingMaskIntoConstraints = false
-        self.fullScreenButton.alpha = 0.0
-        self.view.addSubview(self.fullScreenButton)
+        self.fullScreenButton.accessibilityLabel = NSLocalizedString("Exit Full Screen", comment: "")
+        
+        var virtualControlsButtonConfiguration = fullScreenButtonConfiguration
+        virtualControlsButtonConfiguration.image = UIImage(systemName: "gamecontroller.fill", withConfiguration: UIImage.SymbolConfiguration(scale: .large))
+        
+        self.virtualControlsToggleButton = UIButton(configuration: virtualControlsButtonConfiguration, primaryAction: UIAction { [weak self] _ in
+            self?.toggleVirtualControls()
+        })
+        self.virtualControlsToggleButton.translatesAutoresizingMaskIntoConstraints = false
+        self.virtualControlsToggleButton.isHidden = true
+        
+        self.fullScreenControlsStackView = UIStackView(arrangedSubviews: [self.fullScreenButton, self.virtualControlsToggleButton])
+        self.fullScreenControlsStackView.axis = .horizontal
+        self.fullScreenControlsStackView.alignment = .center
+        self.fullScreenControlsStackView.spacing = 12
+        self.fullScreenControlsStackView.translatesAutoresizingMaskIntoConstraints = false
+        self.fullScreenControlsStackView.alpha = 0.0
+        self.view.addSubview(self.fullScreenControlsStackView)
         
         // Reset Game Screen Position Button
         var repositionResetButtonConfiguration: UIButton.Configuration
@@ -589,9 +634,16 @@ extension GameViewController
         self.view.addGestureRecognizer(self.fullScreenTapGestureRecognizer)
 
         // Auto Layout
+        self.fullScreenControlsLeadingConstraint = self.fullScreenControlsStackView.leadingAnchor.constraint(equalTo: self.view.safeAreaLayoutGuide.leadingAnchor, constant: 16)
+        self.fullScreenControlsCenterXConstraint = self.fullScreenControlsStackView.centerXAnchor.constraint(equalTo: self.view.centerXAnchor)
+        
         NSLayoutConstraint.activate([
-            self.fullScreenButton.topAnchor.constraint(equalTo: self.view.safeAreaLayoutGuide.topAnchor, constant: 16),
-            self.fullScreenButton.leadingAnchor.constraint(equalTo: self.view.safeAreaLayoutGuide.leadingAnchor, constant: 16),
+            self.virtualControllerView.leadingAnchor.constraint(equalTo: self.view.leadingAnchor),
+            self.virtualControllerView.trailingAnchor.constraint(equalTo: self.view.trailingAnchor),
+            self.virtualControllerView.topAnchor.constraint(equalTo: self.view.topAnchor),
+            self.virtualControllerView.bottomAnchor.constraint(equalTo: self.view.bottomAnchor),
+            
+            self.fullScreenControlsStackView.topAnchor.constraint(equalTo: self.view.safeAreaLayoutGuide.topAnchor, constant: 16),
             
             self.repositionResetButton.topAnchor.constraint(equalTo: self.view.safeAreaLayoutGuide.topAnchor, constant: 8),
             self.repositionResetButton.trailingAnchor.constraint(equalTo: self.view.safeAreaLayoutGuide.trailingAnchor, constant: -16),
@@ -734,6 +786,8 @@ extension GameViewController
             }
             
         case "pause":
+            
+            self.virtualControllerView.deactivateAllInputs()
             
             if let game = self.game
             {
@@ -1080,12 +1134,26 @@ private extension GameViewController
             }
         }
         
+        if self.shouldShowVirtualController
+        {
+            self.virtualControllerView.playerIndex = Settings.localControllerPlayerIndex ?? 0
+            self.virtualControllerView.isHidden = false
+            self.virtualControllerView.alpha = 1.0
+        }
+        else
+        {
+            self.virtualControllerView.deactivateAllInputs()
+            self.virtualControllerView.playerIndex = nil
+            self.virtualControllerView.isHidden = true
+        }
+        
         self.view.setNeedsLayout()
         self.view.layoutIfNeeded()
         
         // Roundabout way of combining arrays to prevent rare runtime crash in + operator :(
         var controllers = [GameController]()
         controllers.append(self.controllerView)
+        controllers.append(self.virtualControllerView)
         controllers.append(contentsOf: ExternalGameControllerManager.shared.connectedControllers)
         
         if let emulatorCore = self.emulatorCore, let game = self.game
@@ -1131,7 +1199,9 @@ private extension GameViewController
         
         self.controllerView.isButtonHapticFeedbackEnabled = Settings.isButtonHapticFeedbackEnabled
         self.controllerView.isThumbstickHapticFeedbackEnabled = Settings.isThumbstickHapticFeedbackEnabled
+        self.virtualControllerView.isHapticFeedbackEnabled = Settings.isButtonHapticFeedbackEnabled
         
+        self.updateVirtualControlsToggleButton()
         self.updateControllerSkin()
     }
     
@@ -1721,33 +1791,114 @@ private extension GameViewController
 
 private extension GameViewController
 {
+    var shouldAllowVirtualController: Bool {
+        guard ExperimentalFeatures.shared.fullScreenVirtualControls.isEnabled else { return false }
+        guard self.isFullScreen, self.game?.type == .ds, !self.isContinuingHandoff else { return false }
+        guard Settings.localControllerPlayerIndex != nil else { return false }
+        
+        let isExternalControllerConnected = ExternalGameControllerManager.shared.connectedControllers.contains(where: { $0.playerIndex != nil })
+        return !isExternalControllerConnected
+    }
+    
+    var shouldShowVirtualController: Bool {
+        return self.shouldAllowVirtualController && !self.isVirtualControllerHidden
+    }
+    
     func enterFullScreen()
     {
         guard !self.isFullScreen else { return }
         self.isFullScreen = true
+        self.isVirtualControllerHidden = false
         
+        self.updateControllers()
         self.showFullScreenButton()
-        
-        self.updateControllerSkin()
     }
     
     func exitFullScreen()
     {
         guard self.isFullScreen else { return }
         self.isFullScreen = false
+        self.isVirtualControllerHidden = false
         
         self.hideFullScreenButton()
+        self.updateControllers()
+    }
+    
+    func toggleVirtualControls()
+    {
+        guard self.shouldAllowVirtualController else { return }
         
-        self.updateControllerSkin()
+        self.isVirtualControllerHidden.toggle()
+        self.updateVirtualControlsToggleButton()
+        self.showFullScreenButton()
+        
+        if self.shouldShowVirtualController
+        {
+            self.updateControllers()
+            self.virtualControllerView.alpha = 0.0
+            
+            UIView.animate(withDuration: 0.2) {
+                self.virtualControllerView.alpha = 1.0
+            }
+        }
+        else
+        {
+            self.virtualControllerView.deactivateAllInputs()
+            
+            UIView.animate(withDuration: 0.2, animations: {
+                self.virtualControllerView.alpha = 0.0
+            }) { _ in
+                self.updateControllers()
+            }
+        }
+    }
+    
+    func updateVirtualControlsToggleButton()
+    {
+        guard self.isViewLoaded else { return }
+        
+        let allowVirtualControls = self.shouldAllowVirtualController
+        self.virtualControlsToggleButton.isHidden = !allowVirtualControls
+        
+        // Center the full-screen toolbar when virtual controls are active so it does not overlap L/R shoulder buttons;
+        // otherwise keep the original leading alignment so disabled behavior is unchanged.
+        if allowVirtualControls
+        {
+            self.fullScreenControlsLeadingConstraint.isActive = false
+            self.fullScreenControlsCenterXConstraint.isActive = true
+        }
+        else
+        {
+            self.fullScreenControlsCenterXConstraint.isActive = false
+            self.fullScreenControlsLeadingConstraint.isActive = true
+        }
+        
+        var configuration = self.virtualControlsToggleButton.configuration
+        let symbolConfig = UIImage.SymbolConfiguration(scale: .large)
+        
+        if self.isVirtualControllerHidden
+        {
+            configuration?.image = UIImage(named: "gamecontroller.slash")?.withConfiguration(symbolConfig)
+                ?? UIImage(systemName: "gamecontroller", withConfiguration: symbolConfig)
+            self.virtualControlsToggleButton.accessibilityLabel = NSLocalizedString("Show Virtual Controls", comment: "")
+        }
+        else
+        {
+            configuration?.image = UIImage(systemName: "gamecontroller.fill", withConfiguration: symbolConfig)
+            self.virtualControlsToggleButton.accessibilityLabel = NSLocalizedString("Hide Virtual Controls", comment: "")
+        }
+        
+        self.virtualControlsToggleButton.configuration = configuration
     }
     
     func showFullScreenButton()
     {
         self.fullScreenButtonTimer?.invalidate()
+        self.updateVirtualControlsToggleButton()
                 
         let animator = UIViewPropertyAnimator(springTimingParameters: UISpringTimingParameters())
         animator.addAnimations {
-            self.fullScreenButton.alpha = 1.0
+            self.fullScreenControlsStackView.alpha = 1.0
         }
         animator.startAnimation()
         
@@ -1758,9 +1909,11 @@ private extension GameViewController
     
     func hideFullScreenButton()
     {
+        self.fullScreenButtonTimer?.invalidate()
+        
         let animator = UIViewPropertyAnimator(springTimingParameters: UISpringTimingParameters())
         animator.addAnimations {
-            self.fullScreenButton.alpha = 0.0
+            self.fullScreenControlsStackView.alpha = 0.0
         }
         animator.startAnimation()
     }
@@ -2408,6 +2561,11 @@ extension GameViewController
         if gestureRecognizer == self.gameScreenRepositionGestureRecognizer
         {
             guard self.canRepositionGameScreen, !self.isMenuButtonHeldDown else { return false }
+            
+            if touch.view?.isDescendant(of: self.virtualControllerView) == true || touch.view?.isDescendant(of: self.fullScreenControlsStackView) == true
+            {
+                return false
+            }
 
             let location = touch.location(in: self.view)
 
@@ -2435,6 +2593,11 @@ extension GameViewController
         {
             // Only allow full screen tap if we're already in full screen mode.
             guard self.isFullScreen, !self.isMenuButtonHeldDown else { return false }
+            
+            if touch.view?.isDescendant(of: self.virtualControllerView) == true || touch.view?.isDescendant(of: self.fullScreenControlsStackView) == true
+            {
+                return false
+            }
             
             let location = touch.location(in: self.view)
 
@@ -2539,7 +2702,7 @@ extension GameViewController
     
     @objc private func handleFullScreenTapGesture(_ gestureRecognizer: UITapGestureRecognizer)
     {
-        if self.fullScreenButton.alpha == 0.0
+        if self.fullScreenControlsStackView.alpha == 0.0
         {
             self.showFullScreenButton()
         }
@@ -2742,6 +2905,7 @@ extension GameViewController: NSUserActivityDelegate
         guard !self.isContinuingHandoff else { return }
         self.isContinuingHandoff = true
         
+        self.updateControllers()
         self.updateGameViews()
         
         self.handoffPlaceholderView.alpha = 1.0
@@ -2753,6 +2917,7 @@ extension GameViewController: NSUserActivityDelegate
         guard self.isContinuingHandoff else { return }
         self.isContinuingHandoff = false
         
+        self.updateControllers()
         self.updateGameViews()
         
         UIView.animate(withDuration: 0.4) {
@@ -2923,6 +3088,7 @@ private extension GameViewController
 {
     @objc func didEnterBackground(with notification: Notification)
     {
+        self.virtualControllerView.deactivateAllInputs()
         self.updateAutoSaveState()
         
         if let emulatorCore, emulatorCore.isWirelessMultiplayerActive
@@ -2969,6 +3135,7 @@ private extension GameViewController
             
         case .translucentControllerSkinOpacity:
             self.controllerView.translucentControllerSkinOpacity = Settings.translucentControllerSkinOpacity
+            self.virtualControllerView.controlsAlpha = Settings.translucentControllerSkinOpacity
             
         case .respectSilentMode, .mixWithOtherAudio, .pauseOtherAudio:
             self.updateAudio()
@@ -2987,6 +3154,9 @@ private extension GameViewController
         case _ where settingsName.rawValue.hasPrefix(ExperimentalFeatures.shared.customFilters.settingsKey.rawValue):
             // Update whenever Custom Filters is toggled (including removing filters when disabled) or any system's filter changes.
             self.updateCustomFilters()
+            
+        case ExperimentalFeatures.shared.fullScreenVirtualControls.settingsKey:
+            self.updateControllers()
             
         case .pauseWhileInactive: self.automaticallyPausesWhileInactive = Settings.pauseWhileInactive
         case .supportsExternalDisplays:
