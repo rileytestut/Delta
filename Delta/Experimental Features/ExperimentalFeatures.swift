@@ -86,6 +86,10 @@ struct ExperimentalFeatures: FeatureContainer
              options: CustomFiltersOptions())
     var customFilters
 
+    @Feature(name: "Full Screen Virtual Controls",
+             description: "Show translucent on-screen buttons in Nintendo DS Full Screen mode when no external controller is connected.")
+    var fullScreenVirtualControls
+
     private init()
     {
         self.prepareFeatures()
