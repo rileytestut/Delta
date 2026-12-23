@@ -19,6 +19,9 @@ struct MinorSettingsView: View
     @AppStorage(Settings.Name.pauseMenuToolbarPlacement.rawValue)
     private var pauseMenuToolbarPlacement: Settings.PauseMenuToolbarPlacement = .bottom
     
+    @AppStorage(Settings.Name.gameOrientation.rawValue)
+    private var gameOrientation: Settings.GameOrientation = .automatic
+    
     @AppStorage(Settings.Name.showCoverSkins.rawValue)
     private var showCoverSkins: Bool = true
     
@@ -65,6 +68,19 @@ struct MinorSettingsView: View
                 Text("Game Library")
             } footer: {
                 Text("Customize which pages appear in your game library.")
+            }
+
+            Section {
+                Picker("Game Orientation", selection: $gameOrientation) {
+                    Text("Automatic").tag(Settings.GameOrientation.automatic)
+                    Text("Portrait").tag(Settings.GameOrientation.portrait)
+                    Text("Landscape").tag(Settings.GameOrientation.landscape)
+                }
+                .onChange(of: gameOrientation) { _, newValue in
+                    Settings.gameOrientation = newValue
+                }
+            } footer: {
+                Text("Lock games to a specific orientation, regardless of how you hold your device.")
             }
 
             Section {
