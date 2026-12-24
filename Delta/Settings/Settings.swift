@@ -42,6 +42,7 @@ extension Settings.Name
     static let preferredGBColorPalette: Settings.Name = "preferredGBColorPalette"
     static let isPreviewsEnabled: Settings.Name = "isPreviewsEnabled"
     static let pauseMenuToolbarPlacement: Settings.Name = "pauseMenuToolbarPlacement"
+    static let gameOrientation: Settings.Name = "gameOrientation"
     static let showCoverSkins: Settings.Name = "showCoverSkins"
     static let showFavorites: Settings.Name = "showFavorites"
     static let showRecentlyPlayed: Settings.Name = "showRecentlyPlayed"
@@ -63,6 +64,13 @@ extension Settings
         case bottom
     }
     
+    enum GameOrientation: String
+    {
+        case automatic
+        case portrait
+        case landscape
+    }
+    
     typealias Name = SettingsName
     typealias NotificationUserInfoKey = SettingsUserInfoKey
     
@@ -82,6 +90,7 @@ struct Settings
                         #keyPath(UserDefaults.sortSaveStatesByOldestFirst): true,
                         #keyPath(UserDefaults.isPreviewsEnabled): true,
                         #keyPath(UserDefaults.pauseMenuToolbarPlacement): PauseMenuToolbarPlacement.bottom.rawValue,
+                        #keyPath(UserDefaults.gameOrientation): GameOrientation.automatic.rawValue,
                         #keyPath(UserDefaults.isAltJITEnabled): false,
                         #keyPath(UserDefaults.respectSilentMode): false,
                         #keyPath(UserDefaults.mixWithOtherAudio): false,
@@ -253,6 +262,17 @@ extension Settings
         get {
             let placement = PauseMenuToolbarPlacement(rawValue: UserDefaults.standard.pauseMenuToolbarPlacement) ?? .bottom
             return placement
+        }
+    }
+
+    static var gameOrientation: GameOrientation {
+        set {
+            UserDefaults.standard.gameOrientation = newValue.rawValue
+            NotificationCenter.default.post(name: Settings.didChangeNotification, object: nil, userInfo: [NotificationUserInfoKey.name: Name.gameOrientation])
+        }
+        get {
+            let orientation = GameOrientation(rawValue: UserDefaults.standard.gameOrientation) ?? .automatic
+            return orientation
         }
     }
 
@@ -719,6 +739,8 @@ private extension UserDefaults
     @NSManaged var isPreviewsEnabled: Bool
 
     @NSManaged var pauseMenuToolbarPlacement: String
+    
+    @NSManaged var gameOrientation: String
     
     @NSManaged var isAltJITEnabled: Bool
     

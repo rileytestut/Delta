@@ -20,7 +20,7 @@ class PauseViewController: UIViewController, PauseInfoProviding
     }
     
     var pauseItems: [MenuItem] {
-        return [self.saveStateItem, self.loadStateItem, self.cheatCodesItem, self.fastForwardItem, self.sustainButtonsItem, self.screenshotItem, self.askLuItem, self.eventsItem, self.fullScreenItem].compactMap { $0 }
+        return [self.saveStateItem, self.loadStateItem, self.cheatCodesItem, self.fastForwardItem, self.sustainButtonsItem, self.screenshotItem, self.askLuItem, self.eventsItem, self.fullScreenItem, self.rotationLockItem].compactMap { $0 }
     }
     
     var closeButtonTitle: String = NSLocalizedString("Main Menu", comment: "")
@@ -47,6 +47,7 @@ class PauseViewController: UIViewController, PauseInfoProviding
     var askLuItem: MenuItem?
     var eventsItem: MenuItem?
     var fullScreenItem: MenuItem?
+    var rotationLockItem: MenuItem?
     
     /// PauseInfoProviding
     var pauseText: String?
@@ -92,7 +93,12 @@ class PauseViewController: UIViewController, PauseInfoProviding
     override var preferredStatusBarStyle: UIStatusBarStyle {
         return .lightContent
     }
-    
+
+    // Match the game's orientation lock while paused.
+    override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
+        return self.presentingViewController?.supportedInterfaceOrientations ?? super.supportedInterfaceOrientations
+    }
+
     override func viewDidLoad() 
     {
         super.viewDidLoad()
@@ -297,6 +303,23 @@ private extension PauseViewController
         
         let fullScreenImage = UIImage(systemName: "arrow.up.left.and.arrow.down.right", withConfiguration: UIImage.SymbolConfiguration(pointSize: 35))?.withRenderingMode(.alwaysTemplate)
         self.fullScreenItem = MenuItem(text: NSLocalizedString("Full Screen", comment: ""), image: fullScreenImage, action: { _ in })
+        
+        let rotationLockImage = UIImage(systemName: "lock.rotation", withConfiguration: UIImage.SymbolConfiguration(pointSize: 35))?.withRenderingMode(.alwaysTemplate)
+        self.rotationLockItem = MenuItem(text: NSLocalizedString("Rotation Lock", comment: ""), image: rotationLockImage, action: { [unowned self] item in
+            if item.isSelected
+            {
+                // Lock to current orientation.
+                let isPortrait = self.view.window?.windowScene?.interfaceOrientation.isPortrait ?? true
+                Settings.gameOrientation = isPortrait ? .portrait : .landscape
+            }
+            else
+            {
+                Settings.gameOrientation = .automatic
+            }
+
+            self.setNeedsUpdateOfSupportedInterfaceOrientations()
+        })
+        self.rotationLockItem?.isSelected = (Settings.gameOrientation != .automatic)
         
         if let game = emulatorCore.game as? Game
         {

@@ -286,23 +286,35 @@ class GameViewController: DeltaCore.GameViewController
     }
     
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
+        let supportedOrientations: UIInterfaceOrientationMask
+        switch Settings.gameOrientation
+        {
+        case .automatic: supportedOrientations = super.supportedInterfaceOrientations
+        case .portrait: supportedOrientations = super.supportedInterfaceOrientations.intersection([.portrait, .portraitUpsideDown])
+        case .landscape: supportedOrientations = .landscape
+        }
+        
         guard self.isGyroActive || self.isShowingCover else {
-            return super.supportedInterfaceOrientations
+            return supportedOrientations
         }
         
         // Lock orientation to whatever current device orientation is.
         
+        let lockedOrientation: UIInterfaceOrientationMask
         switch UIDevice.current.orientation
         {
-        case .portrait: return .portrait
-        case .portraitUpsideDown: return .portraitUpsideDown
+        case .portrait: lockedOrientation = .portrait
+        case .portraitUpsideDown: lockedOrientation = .portraitUpsideDown
             
         // UIDevice.landscapeLeft == UIInterfaceOrientation.landscapeRight (and vice versa)
-        case .landscapeLeft: return .landscapeRight
-        case .landscapeRight: return .landscapeLeft
+        case .landscapeLeft: lockedOrientation = .landscapeRight
+        case .landscapeRight: lockedOrientation = .landscapeLeft
             
-        default: return super.supportedInterfaceOrientations
+        default: return supportedOrientations
         }
+        
+        // Respect Game Orientation setting if device orientation doesn't match it.
+        return supportedOrientations.contains(lockedOrientation) ? lockedOrientation : supportedOrientations
     }
     
     override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge {
@@ -2989,6 +3001,9 @@ private extension GameViewController
             self.updateCustomFilters()
             
         case .pauseWhileInactive: self.automaticallyPausesWhileInactive = Settings.pauseWhileInactive
+        case .gameOrientation:
+            self.setNeedsUpdateOfSupportedInterfaceOrientations()
+            self.parent?.setNeedsUpdateOfSupportedInterfaceOrientations() // LaunchViewController
         case .supportsExternalDisplays:
             if #available(iOS 27.0, *)
             {
