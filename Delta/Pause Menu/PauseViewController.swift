@@ -93,7 +93,12 @@ class PauseViewController: UIViewController, PauseInfoProviding
     override var preferredStatusBarStyle: UIStatusBarStyle {
         return .lightContent
     }
-    
+
+    // Match the game's orientation lock while paused.
+    override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
+        return self.presentingViewController?.supportedInterfaceOrientations ?? super.supportedInterfaceOrientations
+    }
+
     override func viewDidLoad() 
     {
         super.viewDidLoad()
@@ -311,6 +316,8 @@ private extension PauseViewController
             {
                 Settings.gameOrientation = .automatic
             }
+
+            self.setNeedsUpdateOfSupportedInterfaceOrientations()
         })
         self.rotationLockItem?.isSelected = (Settings.gameOrientation != .automatic)
         
